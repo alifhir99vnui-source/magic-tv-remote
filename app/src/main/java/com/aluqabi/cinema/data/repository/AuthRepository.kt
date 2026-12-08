@@ -81,10 +81,7 @@ class AuthRepository(
                         AuthResult.Error("تم الدخول لكن تعذر تحميل الملف الشخصي", "Signed in but failed to load profile")
                     }
                 }.onFailure {
-                    _oauthResult.value = AuthResult.Error(
-                        it.message ?: "فشل تسجيل الدخول",
-                        it.message ?: "Sign-in failed"
-                    )
+                    _oauthResult.value = failure(it, "فشل تسجيل الدخول", "Sign-in failed")
                 }
             }
         }
@@ -96,7 +93,7 @@ class AuthRepository(
             supabaseAuth.signInWithFacebook()
             AuthResult.Info("جارٍ فتح نافذة تسجيل الدخول...", "Opening sign-in window...")
         } catch (e: Exception) {
-            AuthResult.Error(e.message ?: "فشل تسجيل الدخول بفيسبوك", e.message ?: "Facebook sign-in failed")
+            failure(e, "فشل تسجيل الدخول بفيسبوك", "Facebook sign-in failed")
         }
     }
 
@@ -131,6 +128,21 @@ class AuthRepository(
         "This build has no Supabase keys, so sign-in is disabled. Rebuild the app with SUPABASE_URL and SUPABASE_ANON_KEY."
     )
 
+    private fun failure(e: Throwable, arFallback: String, enFallback: String): AuthResult.Error {
+        val raw = e.message.orEmpty()
+        val hostUnreachable = e is java.net.UnknownHostException ||
+            raw.contains("Unable to resolve host", ignoreCase = true) ||
+            raw.contains("No address associated with hostname", ignoreCase = true) ||
+            raw.contains("nodename nor servname", ignoreCase = true)
+        if (hostUnreachable) {
+            return AuthResult.Error(
+                "تعذر الوصول إلى خادم Supabase. تحقق من صحة SUPABASE_URL وأن المشروع غير موقوف أو محذوف.",
+                "Cannot reach the Supabase server. Check SUPABASE_URL and that the project is not paused or deleted."
+            )
+        }
+        return AuthResult.Error(raw.ifBlank { arFallback }, raw.ifBlank { enFallback })
+    }
+
 
     suspend fun signUpWithEmail(name: String, email: String, password: String, confirmPassword: String): AuthResult {
         val cleanName = name.trim()
@@ -155,7 +167,7 @@ class AuthRepository(
                 )
             }
         } catch (e: Exception) {
-            AuthResult.Error(e.message ?: "فشل إنشاء الحساب", e.message ?: "Sign up failed")
+            failure(e, "فشل إنشاء الحساب", "Sign up failed")
         }
     }
 
@@ -172,7 +184,7 @@ class AuthRepository(
             if (profile != null) AuthResult.Success(profile)
             else AuthResult.Error("تم الدخول لكن تعذر تحميل الملف الشخصي", "Signed in but failed to load profile")
         } catch (e: Exception) {
-            AuthResult.Error(e.message ?: "فشل تسجيل الدخول", e.message ?: "Sign in failed")
+            failure(e, "فشل تسجيل الدخول", "Sign in failed")
         }
     }
 
@@ -186,7 +198,7 @@ class AuthRepository(
             if (profile != null) AuthResult.Success(profile)
             else AuthResult.Error("تم تسجيل الدخول لكن تعذر تحميل الملف الشخصي", "Signed in but failed to load profile")
         } catch (e: Exception) {
-            AuthResult.Error(e.message ?: "فشل تسجيل الدخول بجوجل", e.message ?: "Google sign-in failed")
+            failure(e, "فشل تسجيل الدخول بجوجل", "Google sign-in failed")
         }
     }
 

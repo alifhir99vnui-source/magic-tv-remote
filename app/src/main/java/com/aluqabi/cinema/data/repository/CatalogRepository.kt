@@ -393,7 +393,7 @@ class CatalogRepository(
         }
         val cleanTitle = title.trim()
         if (cleanTitle.isBlank()) return null
-        val encoded = java.net.URLEncoder.encode(cleanTitle, "UTF-8")
+        val encoded = java.net.URLEncoder.encode(cleanTitle, "UTF-8").replace("+", "%20")
         val byTitle = supabase.restGet("movies_catalog?media_type=eq.SERIES&title=eq.$encoded&select=id&limit=1", token).getOrNull()
         return byTitle?.asArrOrEmpty()?.firstOrNull()?.asObjOrNull()?.str("id")?.takeIf { it.isNotBlank() }
     }
