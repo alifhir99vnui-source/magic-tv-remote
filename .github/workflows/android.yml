@@ -57,6 +57,10 @@ jobs:
             echo "::error::SUPABASE_URL and/or SUPABASE_ANON_KEY are missing. Add them under Settings > Secrets and variables > Actions > Secrets; otherwise the built APK cannot sign users in."
             exit 1
           fi
+          if [[ ! -f keystore/debug.p12 ]]; then
+            echo "::error::keystore/debug.p12 is missing; APKs would be signed with an ephemeral debug key and could not update an existing install."
+            exit 1
+          fi
 
       - name: Run unit tests
         run: gradle testDebugUnitTest --stacktrace
@@ -66,6 +70,41 @@ jobs:
 
       - name: Build Release APK
         run: gradle assembleRelease --stacktrace
+
+      - name: Verify APK signatures and alignment
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          BUILD_TOOLS="$SDK_ROOT/build-tools/35.0.0"
+          shopt -s nullglob
+          apks=(app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/release/*.apk)
+          if [[ ${#apks[@]} -eq 0 ]]; then
+            echo "::error::No APK files were produced."
+            exit 1
+          fi
+          for apk in "${apks[@]}"; do
+            echo "== Verifying $apk"
+            ls -l "$apk"
+            "$BUILD_TOOLS/zipalign" -c 4 "$apk"
+            "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$apk"
+          done
+
+      - name: Write APK checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd app/build/outputs/apk
+          find . -type f -name '*.apk' -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Upload APK checksums
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk-checksums
+          path: app/build/outputs/apk/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4

@@ -97,6 +97,18 @@ release_apk="$(ls app/build/outputs/apk/release/app-release*.apk 2>/dev/null | h
 [[ -f "$debug_apk" ]] && echo "Debug APK: $ROOT_DIR/$debug_apk"
 [[ -n "$release_apk" && -f "$release_apk" ]] && echo "Release APK: $ROOT_DIR/$release_apk"
 
+BUILD_TOOLS="$SDK_ROOT/build-tools/35.0.0"
+if [[ -x "$BUILD_TOOLS/apksigner" && -x "$BUILD_TOOLS/zipalign" ]]; then
+  for apk in "$debug_apk" $release_apk; do
+    [[ -f "$apk" ]] || continue
+    "$BUILD_TOOLS/zipalign" -c 4 "$apk"
+    "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$apk"
+    sha256sum "$apk"
+  done
+else
+  echo "Warning: build-tools 35.0.0 not found; skipped APK signature verification." >&2
+fi
+
 if [[ "${1:-}" == "--install" ]]; then
   command -v adb >/dev/null || { echo "adb is required for --install." >&2; exit 1; }
   adb install -r "$debug_apk"
