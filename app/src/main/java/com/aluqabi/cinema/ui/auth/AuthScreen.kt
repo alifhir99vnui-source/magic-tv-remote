@@ -241,8 +241,22 @@ private fun launchGoogleSignIn(context: Context, viewModel: AuthViewModel, strin
             val googleCred = GoogleIdTokenCredential.createFrom(result.credential.data)
             viewModel.signInWithGoogleIdToken(googleCred.idToken)
         } catch (e: Exception) {
-            viewModel.reportError("فشل تسجيل الدخول بجوجل: ${e.message ?: ""}", "Google sign-in failed: ${e.message ?: ""}")
+            val (arError, enError) = googleSignInError(e)
+            viewModel.reportError(arError, enError)
         }
+    }
+}
+
+private fun googleSignInError(e: Exception): Pair<String, String> {
+    val raw = e.message.orEmpty()
+    val misconfigured = raw.contains("28444") ||
+        raw.contains("DEVELOPER_ERROR", ignoreCase = true) ||
+        raw.contains("Developer console", ignoreCase = true)
+    return if (misconfigured) {
+        "فشل تسجيل الدخول بجوجل: إعداد Google Cloud غير مكتمل. أضف الحزمة com.aluqabi.cinema وبصمة SHA-1 لمفتاح التوقيع كـ Android OAuth Client في نفس مشروع GOOGLE_WEB_CLIENT_ID، ثم أعد المحاولة." to
+            "Google sign-in failed: Google Cloud is not configured. Add package com.aluqabi.cinema with the signing SHA-1 as an Android OAuth client in the same project as GOOGLE_WEB_CLIENT_ID, then retry."
+    } else {
+        "فشل تسجيل الدخول بجوجل: $raw" to "Google sign-in failed: $raw"
     }
 }
 
