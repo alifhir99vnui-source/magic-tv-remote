@@ -164,6 +164,12 @@ class CinemaViewModel(
         repeat(3) { attempt ->
             val profile = runCatching { authRepository.refreshCurrentProfile() }.getOrNull()
             if (profile != null) {
+                if (profile.isBanned) {
+                    _statusBanner.value = if (preferences.value.languageCode == "ar") "تم حظر هذا الحساب" else "This account is banned"
+                    authRepository.signOut()
+                    _currentProfile.value = null
+                    return null
+                }
                 _currentProfile.value = profile
                 lastLoadedUserId = preferences.value.userId.ifBlank { profile.id }
                 return profile

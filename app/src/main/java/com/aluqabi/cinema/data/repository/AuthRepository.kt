@@ -110,15 +110,26 @@ class AuthRepository(
         val prefs = settingsDataStore.preferences.first()
         if (!prefs.isLoggedIn) return null
         val first = fetchProfile(prefs.userId, prefs.accessToken)
-        if (first.isSuccess) return first.getOrNull()
+        if (first.isSuccess) return first.getOrNull()?.takeUnlessBanned()
         if (refreshAccessToken()) {
             val refreshedPrefs = settingsDataStore.preferences.first()
             if (refreshedPrefs.isLoggedIn) {
-                return fetchProfile(refreshedPrefs.userId, refreshedPrefs.accessToken).getOrNull()
+                return fetchProfile(refreshedPrefs.userId, refreshedPrefs.accessToken).getOrNull()?.takeUnlessBanned()
             }
         }
         return null
     }
+
+    private suspend fun UserProfile.takeUnlessBanned(): UserProfile? {
+        if (!isBanned) return this
+        signOut()
+        return null
+    }
+
+    private fun notConfigured() = AuthResult.Error(
+        "هذا الإصدار لا يحتوي مفاتيح Supabase، لذلك تسجيل الدخول معطّل. أعد بناء التطبيق بعد ضبط SUPABASE_URL و SUPABASE_ANON_KEY.",
+        "This build has no Supabase keys, so sign-in is disabled. Rebuild the app with SUPABASE_URL and SUPABASE_ANON_KEY."
+    )
 
 
     suspend fun signUpWithEmail(name: String, email: String, password: String, confirmPassword: String): AuthResult {
@@ -128,7 +139,7 @@ class AuthRepository(
         if (!PasswordHasher.isValidEmail(cleanEmail)) return AuthResult.Error("صيغة البريد الإلكتروني غير صحيحة", "Invalid email address format")
         if (!PasswordHasher.isStrongPassword(password)) return AuthResult.Error("كلمة المرور يجب أن تكون 8 أحرف على الأقل وتحتوي على حروف وأرقام", "Password must be at least 8 characters and include letters and numbers")
         if (password != confirmPassword) return AuthResult.Error("كلمتا المرور غير متطابقتين", "Passwords do not match")
-        if (!AppConfig.isSupabaseConfigured) return AuthResult.Error("لم يتم إعداد Supabase", "Supabase is not configured")
+        if (!AppConfig.isSupabaseConfigured) return notConfigured()
 
         return try {
             supabaseAuth.signUpWithEmail(cleanEmail, password, cleanName)
@@ -152,7 +163,7 @@ class AuthRepository(
         val cleanEmail = email.trim()
         if (!PasswordHasher.isValidEmail(cleanEmail)) return AuthResult.Error("صيغة البريد الإلكتروني غير صحيحة", "Invalid email address format")
         if (password.isBlank()) return AuthResult.Error("يرجى إدخال كلمة المرور", "Please enter your password")
-        if (!AppConfig.isSupabaseConfigured) return AuthResult.Error("لم يتم إعداد Supabase", "Supabase is not configured")
+        if (!AppConfig.isSupabaseConfigured) return notConfigured()
 
         return try {
             supabaseAuth.signInWithEmail(cleanEmail, password)
@@ -166,7 +177,7 @@ class AuthRepository(
     }
 
     suspend fun signInWithGoogleIdToken(idToken: String): AuthResult {
-        if (!AppConfig.isSupabaseConfigured) return AuthResult.Error("لم يتم إعداد Supabase", "Supabase is not configured")
+        if (!AppConfig.isSupabaseConfigured) return notConfigured()
         if (idToken.isBlank()) return AuthResult.Error("تعذر الحصول على بيانات جوجل", "Could not get Google credentials")
         return try {
             supabaseAuth.signInWithGoogle(idToken)

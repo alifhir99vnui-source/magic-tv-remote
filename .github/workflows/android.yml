@@ -76,7 +76,8 @@ jobs:
         shell: bash
         run: |
           if [[ -z "$SUPABASE_URL" || -z "$SUPABASE_ANON_KEY" ]]; then
-            echo "::warning::SUPABASE_URL and/or SUPABASE_ANON_KEY are not set; building with placeholders. Add repository secrets for a fully configured app."
+            echo "::error::SUPABASE_URL and/or SUPABASE_ANON_KEY are missing. Add them under Settings > Secrets and variables > Actions > Secrets; otherwise the built APK cannot sign users in."
+            exit 1
           fi
 
       - name: Run unit tests
