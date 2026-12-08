@@ -26,14 +26,16 @@ if [[ -z "${ANDROID_HOME:-}" && -z "${ANDROID_SDK_ROOT:-}" ]]; then
 fi
 
 SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
-CMDLINE_TOOLS_VERSION="12266719"
+CMDLINE_TOOLS_VERSION="15859902"
 CMDLINE_TOOLS_URL="https://dl.google.com/android/repository/commandlinetools-linux-${CMDLINE_TOOLS_VERSION}_latest.zip"
+
+export PATH="$JAVA_HOME/bin:$PATH"
 
 setup_android_sdk() {
   local sdkmanager="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
   if [[ ! -x "$sdkmanager" ]] || ! "$sdkmanager" --version >/dev/null 2>&1; then
     if [[ "$(uname -s)" != "Linux" || "$ARCH" != "x86_64" ]]; then
-      echo "Install Android cmdline-tools 16.0 manually for this platform, or set ANDROID_HOME to a working SDK." >&2
+      echo "Install Android cmdline-tools manually for this platform, or set ANDROID_HOME to a working SDK." >&2
       return 1
     fi
     command -v curl >/dev/null || { echo "curl is required to install Android cmdline-tools." >&2; return 1; }
@@ -50,17 +52,24 @@ setup_android_sdk() {
     echo "sdkmanager is not usable from $sdkmanager." >&2
     return 1
   fi
-  set +e
+  # `yes` closes the pipe early, which makes pipefail report SIGPIPE (141).
+  # Ignore that status and let the package install below enforce the licenses.
   set +o pipefail
-  yes 2>/dev/null | "$sdkmanager" --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1
-  local license_status=${PIPESTATUS[1]}
-  set -o pipefail
-  set -e
-  if [[ "$license_status" -ne 0 ]]; then
-    echo "Failed to accept Android SDK licenses." >&2
-    return "$license_status"
+  if command -v yes >/dev/null 2>&1; then
+    yes 2>/dev/null | "$sdkmanager" --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
+  else
+    "$sdkmanager" --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 </dev/null || true
   fi
+  set -o pipefail
   "$sdkmanager" --sdk_root="$SDK_ROOT" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+  if ! "$sdkmanager" --sdk_root="$SDK_ROOT" --list_installed | grep -q "platforms;android-35"; then
+    echo "Android platform 35 was not installed." >&2
+    return 1
+  fi
+  if ! "$sdkmanager" --sdk_root="$SDK_ROOT" --list_installed | grep -q "build-tools;35.0.0"; then
+    echo "Android build-tools 35.0.0 was not installed." >&2
+    return 1
+  fi
   export ANDROID_HOME="$SDK_ROOT"
   export ANDROID_SDK_ROOT="$SDK_ROOT"
   export PATH="$SDK_ROOT/cmdline-tools/latest/bin:$SDK_ROOT/platform-tools:$PATH"

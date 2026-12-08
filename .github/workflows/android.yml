@@ -26,46 +26,24 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Install Android SDK and accept licenses
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          cmdline-tools-version: '15859902'
+          accept-android-sdk-licenses: true
+          log-accepted-android-sdk-licenses: true
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+
+      - name: Verify Android SDK packages
         shell: bash
         run: |
           set -euo pipefail
-          SDK_ROOT="${RUNNER_TEMP:-/tmp}/android-sdk"
-          CMDLINE_TOOLS_VERSION="12266719"
-          CMDLINE_TOOLS_URL="https://dl.google.com/android/repository/commandlinetools-linux-${CMDLINE_TOOLS_VERSION}_latest.zip"
-          mkdir -p "$SDK_ROOT/cmdline-tools"
-          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
-          if [[ ! -x "$SDKMANAGER" ]] || ! "$SDKMANAGER" --version >/dev/null 2>&1; then
-            rm -rf "$SDK_ROOT/cmdline-tools/latest" "$SDK_ROOT/cmdline-tools/latest.zip"
-            curl -fsSL "$CMDLINE_TOOLS_URL" -o "$SDK_ROOT/cmdline-tools/latest.zip"
-            unzip -q "$SDK_ROOT/cmdline-tools/latest.zip" -d "$SDK_ROOT/cmdline-tools"
-            mv "$SDK_ROOT/cmdline-tools/cmdline-tools" "$SDK_ROOT/cmdline-tools/latest"
-            rm -f "$SDK_ROOT/cmdline-tools/latest.zip"
-          fi
-          chmod +x "$SDKMANAGER"
-          if ! "$SDKMANAGER" --version >/dev/null 2>&1; then
-            echo "sdkmanager is not usable from $SDKMANAGER." >&2
-            exit 1
-          fi
-          set +e
-          set +o pipefail
-          yes 2>/dev/null | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1
-          license_status=${PIPESTATUS[1]}
-          set -o pipefail
-          set -e
-          if [[ "$license_status" -ne 0 ]]; then
-            echo "Failed to accept Android SDK licenses." >&2
-            exit "$license_status"
-          fi
-          "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
-          {
-            echo "ANDROID_HOME=$SDK_ROOT"
-            echo "ANDROID_SDK_ROOT=$SDK_ROOT"
-          } >> "$GITHUB_ENV"
-          {
-            echo "$SDK_ROOT/cmdline-tools/latest/bin"
-            echo "$SDK_ROOT/platform-tools"
-          } >> "$GITHUB_PATH"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          echo "Android SDK root: $SDK_ROOT"
+          installed="$(sdkmanager --sdk_root="$SDK_ROOT" --list_installed)"
+          echo "$installed" | grep -q "platforms;android-35"
+          echo "$installed" | grep -q "build-tools;35.0.0"
+          echo "platforms;android-35 and build-tools;35.0.0 are installed."
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4

@@ -14,3 +14,4 @@ captures/
 *.keystore
 .cxx/
 .andcode-attachments/
+.and-code/
