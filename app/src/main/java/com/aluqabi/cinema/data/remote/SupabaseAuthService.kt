@@ -55,6 +55,11 @@ class SupabaseAuthService(private val client: SupabaseClient) {
         return true
     }
 
+    suspend fun currentSessionOrNull(): UserSession? {
+        awaitReady()
+        return client.auth.currentSessionOrNull()
+    }
+
     suspend fun currentUser(): UserInfo {
         awaitReady()
         return client.auth.retrieveUserForCurrentSession(updateSession = true)

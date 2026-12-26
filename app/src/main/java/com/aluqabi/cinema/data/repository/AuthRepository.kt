@@ -155,6 +155,7 @@ class AuthRepository(
 
         return try {
             supabaseAuth.signUpWithEmail(cleanEmail, password, cleanName)
+            syncSdkSession()
             if (settingsDataStore.preferences.first().isLoggedIn) {
                 ensureProfileExists()
                 val profile = refreshCurrentProfile()
@@ -179,6 +180,7 @@ class AuthRepository(
 
         return try {
             supabaseAuth.signInWithEmail(cleanEmail, password)
+            syncSdkSession()
             ensureProfileExists()
             val profile = refreshCurrentProfile()
             if (profile != null) AuthResult.Success(profile)
@@ -193,6 +195,7 @@ class AuthRepository(
         if (idToken.isBlank()) return AuthResult.Error("تعذر الحصول على بيانات جوجل", "Could not get Google credentials")
         return try {
             supabaseAuth.signInWithGoogle(idToken)
+            syncSdkSession()
             ensureProfileExists()
             val profile = refreshCurrentProfile()
             if (profile != null) AuthResult.Success(profile)
@@ -226,6 +229,14 @@ class AuthRepository(
             },
             onFailure = { false }
         )
+    }
+
+    private suspend fun syncSdkSession() {
+        val session = supabaseAuth.currentSessionOrNull() ?: return
+        val userId = session.user?.id.orEmpty()
+        if (userId.isNotBlank()) {
+            settingsDataStore.setSession(session.accessToken, session.refreshToken, userId)
+        }
     }
 
     private suspend fun saveSessionFromAuth(obj: JsonObject) {
