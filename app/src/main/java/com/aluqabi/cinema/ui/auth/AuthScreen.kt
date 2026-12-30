@@ -230,6 +230,7 @@ private fun launchGoogleSignIn(context: Context, viewModel: AuthViewModel, strin
         return
     }
     launch {
+        viewModel.beginGoogleSignIn()
         try {
             val credentialManager = CredentialManager.create(context)
             val googleIdOption = GetGoogleIdOption.Builder()
@@ -241,10 +242,22 @@ private fun launchGoogleSignIn(context: Context, viewModel: AuthViewModel, strin
             val googleCred = GoogleIdTokenCredential.createFrom(result.credential.data)
             viewModel.signInWithGoogleIdToken(googleCred.idToken)
         } catch (e: Exception) {
+            if (isGoogleSignInCancellation(e)) {
+                viewModel.cancelGoogleSignIn()
+                return@launch
+            }
             val (arError, enError) = googleSignInError(e)
             viewModel.reportError(arError, enError)
         }
     }
+}
+
+private fun isGoogleSignInCancellation(e: Exception): Boolean {
+    val raw = e.message.orEmpty()
+    val typeName = e::class.java.simpleName
+    return typeName.contains("Cancellation", ignoreCase = true) ||
+        raw.contains("cancelled", ignoreCase = true) ||
+        raw.contains("canceled", ignoreCase = true)
 }
 
 private fun googleSignInError(e: Exception): Pair<String, String> {

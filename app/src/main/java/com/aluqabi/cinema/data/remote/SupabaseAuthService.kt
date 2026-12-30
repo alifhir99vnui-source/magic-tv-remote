@@ -40,6 +40,11 @@ class SupabaseAuthService(private val client: SupabaseClient) {
             this.idToken = idToken
             provider = Google
         }
+        val session = client.auth.currentSessionOrNull()
+            ?: throw IllegalStateException("Supabase did not create a session after Google sign-in")
+        if (session.accessToken.isBlank()) {
+            throw IllegalStateException("Supabase returned an empty access token after Google sign-in")
+        }
     }
 
     suspend fun signInWithFacebook() {
