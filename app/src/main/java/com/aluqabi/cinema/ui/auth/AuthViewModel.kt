@@ -91,6 +91,21 @@ class AuthViewModel(private val authRepository: AuthRepository) : ViewModel() {
         viewModelScope.launch { _uiState.update { it.copy(isLoading = true, errorAr = null, errorEn = null, infoAr = null, infoEn = null) }; handleResult(authRepository.signInWithGoogleIdToken(idToken)) }
     }
 
+    fun beginGoogleSignIn() {
+        _uiState.update { it.copy(isLoading = true, oauthPending = false, errorAr = null, errorEn = null, infoAr = null, infoEn = null) }
+    }
+
+    fun cancelGoogleSignIn() {
+        _uiState.update {
+            it.copy(
+                isLoading = false,
+                oauthPending = false,
+                errorAr = "تم إلغاء تسجيل الدخول بجوجل",
+                errorEn = "Google sign-in was cancelled"
+            )
+        }
+    }
+
     fun reportError(ar: String, en: String) { _uiState.update { it.copy(isLoading = false, errorAr = ar, errorEn = en) } }
 
     class Factory(private val authRepository: AuthRepository) : ViewModelProvider.Factory {

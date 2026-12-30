@@ -195,7 +195,12 @@ class AuthRepository(
         if (idToken.isBlank()) return AuthResult.Error("تعذر الحصول على بيانات جوجل", "Could not get Google credentials")
         return try {
             supabaseAuth.signInWithGoogle(idToken)
-            syncSdkSession()
+            if (!syncSdkSession()) {
+                return AuthResult.Error(
+                    "تم التحقق من جوجل لكن تعذر استرداد جلسة Supabase",
+                    "Google was verified but the Supabase session could not be restored"
+                )
+            }
             ensureProfileExists()
             val profile = refreshCurrentProfile()
             if (profile != null) AuthResult.Success(profile)
@@ -231,12 +236,14 @@ class AuthRepository(
         )
     }
 
-    private suspend fun syncSdkSession() {
-        val session = supabaseAuth.currentSessionOrNull() ?: return
-        val userId = session.user?.id.orEmpty()
-        if (userId.isNotBlank()) {
-            settingsDataStore.setSession(session.accessToken, session.refreshToken, userId)
-        }
+    private suspend fun syncSdkSession(): Boolean {
+        val session = supabaseAuth.currentSessionOrNull() ?: return false
+        val userId = session.user?.id
+            .orEmpty()
+            .ifBlank { runCatching { supabaseAuth.currentUser().id }.getOrDefault("") }
+        if (session.accessToken.isBlank() || userId.isBlank()) return false
+        settingsDataStore.setSession(session.accessToken, session.refreshToken, userId)
+        return true
     }
 
     private suspend fun saveSessionFromAuth(obj: JsonObject) {
